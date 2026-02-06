@@ -1,0 +1,48 @@
+services:
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:latest
+    container_name: pebble
+    command: -config /test/config/pebble-config.json -strict
+    environment:
+      - PEBBLE_VA_ALWAYS_VALID=1
+    ports:
+      - "14000:14000"
+    networks:
+      - acme-net
+    restart: unless-stopped
+
+  acme:
+    image: neilpang/acme.sh:latest
+    container_name: acme
+    environment:
+      - LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
+    volumes:
+      - certs:/acme.sh
+    command: daemon
+    networks:
+      - acme-net
+    depends_on:
+      - pebble
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./html:/usr/share/nginx/html:ro
+      - certs:/certs:ro
+    networks:
+      - acme-net
+    depends_on:
+      - acme
+    restart: unless-stopped
+
+networks:
+  acme-net:
+
+volumes:
+  certs:
